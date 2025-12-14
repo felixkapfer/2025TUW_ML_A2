@@ -1,0 +1,186 @@
+"""
+Decision Tree Regressor using sklearn.
+This module provides functions for training and evaluating Decision Tree models.
+"""
+
+import numpy as np
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.model_selection import cross_val_score, KFold
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+from typing import Dict, Tuple, Any
+
+
+def calculate_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, float]:
+    """
+    Calculate MAE and RMSE metrics.
+    
+    Args:
+        y_true: True target values
+        y_pred: Predicted target values
+        
+    Returns:
+        Dictionary containing MAE and RMSE values
+    """
+    mae = mean_absolute_error(y_true, y_pred)
+    rmse = np.sqrt(mean_squared_error(y_true, y_pred))
+    return {'MAE': mae, 'RMSE': rmse}
+
+
+def train_decision_tree(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    max_depth: int = None,
+    min_samples_split: int = 2,
+    min_samples_leaf: int = 1,
+    random_state: int = 42
+) -> DecisionTreeRegressor:
+    """
+    Train a Decision Tree Regressor.
+    
+    Args:
+        X_train: Training features
+        y_train: Training target values
+        max_depth: Maximum depth of the tree (None for unlimited)
+        min_samples_split: Minimum samples required to split a node
+        min_samples_leaf: Minimum samples required at a leaf node
+        random_state: Random seed for reproducibility
+        
+    Returns:
+        Trained DecisionTreeRegressor model
+    """
+    model = DecisionTreeRegressor(
+        max_depth=max_depth,
+        min_samples_split=min_samples_split,
+        min_samples_leaf=min_samples_leaf,
+        random_state=random_state
+    )
+    model.fit(X_train, y_train)
+    return model
+
+
+def evaluate_decision_tree(
+    model: DecisionTreeRegressor,
+    X_test: np.ndarray,
+    y_test: np.ndarray
+) -> Dict[str, float]:
+    """
+    Evaluate a trained Decision Tree model on test data.
+    
+    Args:
+        model: Trained DecisionTreeRegressor
+        X_test: Test features
+        y_test: Test target values
+        
+    Returns:
+        Dictionary containing MAE and RMSE metrics
+    """
+    y_pred = model.predict(X_test)
+    return calculate_metrics(y_test, y_pred)
+
+
+def cross_validate_decision_tree(
+    X: np.ndarray,
+    y: np.ndarray,
+    n_splits: int = 5,
+    max_depth: int = None,
+    min_samples_split: int = 2,
+    min_samples_leaf: int = 1,
+    random_state: int = 42
+) -> Dict[str, Tuple[float, float]]:
+    """
+    Perform cross-validation for Decision Tree Regressor.
+    
+    Args:
+        X: Feature matrix
+        y: Target values
+        n_splits: Number of cross-validation folds
+        max_depth: Maximum depth of the tree
+        min_samples_split: Minimum samples required to split a node
+        min_samples_leaf: Minimum samples required at a leaf node
+        random_state: Random seed for reproducibility
+        
+    Returns:
+        Dictionary containing mean and std for MAE and RMSE
+    """
+    model = DecisionTreeRegressor(
+        max_depth=max_depth,
+        min_samples_split=min_samples_split,
+        min_samples_leaf=min_samples_leaf,
+        random_state=random_state
+    )
+    
+    kfold = KFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    
+    # Calculate MAE using cross_val_score (negated because sklearn uses negative MAE)
+    mae_scores = -cross_val_score(model, X, y, cv=kfold, scoring='neg_mean_absolute_error')
+    
+    # Calculate RMSE using cross_val_score
+    mse_scores = -cross_val_score(model, X, y, cv=kfold, scoring='neg_mean_squared_error')
+    rmse_scores = np.sqrt(mse_scores)
+    
+    return {
+        'MAE': (np.mean(mae_scores), np.std(mae_scores)),
+        'RMSE': (np.mean(rmse_scores), np.std(rmse_scores))
+    }
+
+
+def run_decision_tree_experiment(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_test: np.ndarray,
+    y_test: np.ndarray,
+    dataset_name: str,
+    n_cv_folds: int = 5,
+    random_state: int = 42
+) -> Dict[str, Any]:
+    """
+    Run a complete Decision Tree experiment with training, testing, and cross-validation.
+    
+    Args:
+        X_train: Training features
+        y_train: Training target values
+        X_test: Test features
+        y_test: Test target values
+        dataset_name: Name of the dataset for logging
+        n_cv_folds: Number of cross-validation folds
+        random_state: Random seed for reproducibility
+        
+    Returns:
+        Dictionary containing all experimental results
+    """
+    print(f"\n{'='*60}")
+    print(f"Decision Tree - {dataset_name}")
+    print(f"{'='*60}")
+    
+    # Train model
+    model = train_decision_tree(X_train, y_train, random_state=random_state)
+    
+    # Evaluate on test set
+    test_metrics = evaluate_decision_tree(model, X_test, y_test)
+    print(f"\nTest Set Results:")
+    print(f"  MAE:  {test_metrics['MAE']:.4f}")
+    print(f"  RMSE: {test_metrics['RMSE']:.4f}")
+    
+    # Cross-validation on training data
+    cv_results = cross_validate_decision_tree(
+        X_train, y_train, 
+        n_splits=n_cv_folds, 
+        random_state=random_state
+    )
+    print(f"\nCross-Validation Results ({n_cv_folds}-fold):")
+    print(f"  MAE:  {cv_results['MAE'][0]:.4f} (+/- {cv_results['MAE'][1]:.4f})")
+    print(f"  RMSE: {cv_results['RMSE'][0]:.4f} (+/- {cv_results['RMSE'][1]:.4f})")
+    
+    # Model information
+    print(f"\nModel Information:")
+    print(f"  Tree Depth: {model.get_depth()}")
+    print(f"  Number of Leaves: {model.get_n_leaves()}")
+    print(f"  Number of Features: {model.n_features_in_}")
+    
+    return {
+        'model': model,
+        'test_metrics': test_metrics,
+        'cv_results': cv_results,
+        'tree_depth': model.get_depth(),
+        'n_leaves': model.get_n_leaves()
+    }
