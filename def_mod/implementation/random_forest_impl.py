@@ -12,7 +12,12 @@ class ScratchRegressionForest:
 
     def fit(self, X, y):
         n = len(X)
-        size = n if self.bootstrap_size in (None, "None") else self.bootstrap_size
+        if self.bootstrap_size is None:
+            size = n
+        elif 0 < self.bootstrap_size <= 1:
+            size = int(self.bootstrap_size * n)
+        else:
+            size = int(self.bootstrap_size)
         self.trees = []
         for _ in range(self.n_trees):
             idx = np.random.choice(np.arange(n), size=size, replace=True)
@@ -23,6 +28,5 @@ class ScratchRegressionForest:
             self.trees.append(tree)
 
     def predict(self, X):
-        all_preds = [tree.predict(X) for tree in self.trees]
-        y_pred = np.mean(list(zip(*all_preds)), axis=1)
-        return np.array(y_pred)
+        all_preds = np.vstack([tree.predict(X) for tree in self.trees])
+        return all_preds.mean(axis=0)

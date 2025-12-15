@@ -68,7 +68,7 @@ def train_random_forest(
             max_depth=max_depth,
             min_samples_leaf=min_samples_leaf,
             min_samples_split=min_samples_split,
-            bootstrap_size=max_features
+            bootstrap_size=max_samples
         )
     else :  
         model = RandomForestRegressor(
@@ -147,7 +147,7 @@ def cross_validate_random_forest(
             max_depth=max_depth,
             min_samples_split=min_samples_split,
             min_samples_leaf=min_samples_leaf,
-            bootstrap_size=max_features
+            bootstrap_size=max_samples
         )
     else:
         model = RandomForestRegressor(
