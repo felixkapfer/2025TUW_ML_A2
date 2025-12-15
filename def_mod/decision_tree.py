@@ -152,59 +152,74 @@ def run_decision_tree_experiment(
     n_cv_folds: int = 5,
     random_state: int = 42
 ) -> Dict[str, Any]:
-    """
-    Run a complete Decision Tree experiment with training, testing, and cross-validation.
-    
-    Args:
-        X_train: Training features
-        y_train: Training target values
-        X_test: Test features
-        y_test: Test target values
-        dataset_name: Name of the dataset for logging
-        n_cv_folds: Number of cross-validation folds
-        random_state: Random seed for reproducibility
-        
-    Returns:
-        Dictionary containing all experimental results
-    """
+
     print(f"\n{'='*60}")
     print(f"Decision Tree - {dataset_name}")
     print(f"{'='*60}")
-    
-    # Train model
-    model = train_decision_tree_sklearn(X_train, y_train, random_state=random_state, scratch_implementation=scratch_implementation)
-    
-    # Evaluate on test set
-    test_metrics = evaluate_decision_tree(model, X_test, y_test)
-    print(f"\nTest Set Results:")
-    print(f"  MAE:  {test_metrics['MAE']:.4f}")
-    print(f"  RMSE: {test_metrics['RMSE']:.4f}")
-    
-    # Cross-validation on training data
-    cv_results = cross_validate_decision_tree(
-        X_train, y_train, 
-        n_splits=n_cv_folds, 
-        random_state=random_state,
-        scratch_implementation=scratch_implementation
-    )
-    print(f"\nCross-Validation Results ({n_cv_folds}-fold):")
-    print(f"  MAE:  {cv_results['MAE'][0]:.4f} (+/- {cv_results['MAE'][1]:.4f})")
-    print(f"  RMSE: {cv_results['RMSE'][0]:.4f} (+/- {cv_results['RMSE'][1]:.4f})")
-    
-    # Model information
-    print(f"\nModel Information:")
-    print(f"  Tree Depth: {model.get_depth()}")
-    print(f"  Number of Leaves: {model.get_n_leaves()}")
-    print(f"  Number of Features: {model.n_features_in_}")
-    
-    return {
-        'model': model,
-        'test_metrics': test_metrics,
-        'cv_results': cv_results,
-        'tree_depth': model.get_depth(),
-        'n_leaves': model.get_n_leaves()
-    }
 
+    configurations = get_decision_tree_hyperparameter_configurations()
+    results = []
+
+    for config in configurations:
+        print(f"\n{'-'*50}")
+        print(config['name'])
+        print(f"{'-'*50}")
+        print(f"Parameters:")
+        print(f"  max_depth: {config['max_depth']}")
+        print(f"  min_samples_split: {config['min_samples_split']}")
+        print(f"  min_samples_leaf: {config['min_samples_leaf']}")
+
+        model = train_decision_tree_sklearn(
+            X_train,
+            y_train,
+            scratch_implementation=scratch_implementation,
+            max_depth=config['max_depth'],
+            min_samples_split=config['min_samples_split'],
+            min_samples_leaf=config['min_samples_leaf'],
+            random_state=random_state
+        )
+
+        test_metrics = evaluate_decision_tree(model, X_test, y_test)
+        print(f"\nTest Set Results:")
+        print(f"  MAE:  {test_metrics['MAE']:.4f}")
+        print(f"  RMSE: {test_metrics['RMSE']:.4f}")
+
+        cv_results = cross_validate_decision_tree(
+            X_train,
+            y_train,
+            n_splits=n_cv_folds,
+            max_depth=config['max_depth'],
+            min_samples_split=config['min_samples_split'],
+            min_samples_leaf=config['min_samples_leaf'],
+            random_state=random_state,
+            scratch_implementation=scratch_implementation
+        )
+
+        print(f"\nCross-Validation Results ({n_cv_folds}-fold):")
+        print(f"  MAE:  {cv_results['MAE'][0]:.4f} (+/- {cv_results['MAE'][1]:.4f})")
+        print(f"  RMSE: {cv_results['RMSE'][0]:.4f} (+/- {cv_results['RMSE'][1]:.4f})")
+
+        results.append({
+            'config_name': config['name'],
+            'config': config,
+            'model': model,
+            'test_metrics': test_metrics,
+            'cv_results': cv_results,
+            'tree_depth': model.get_depth(),
+            'n_leaves': model.get_n_leaves()
+        })
+
+    best_config = min(results, key=lambda x: x['cv_results']['MAE'][0])
+
+    print(f"\n{'='*60}")
+    print(f"Best Configuration: {best_config['config_name']}")
+    print(f"Best CV MAE: {best_config['cv_results']['MAE'][0]:.4f}")
+    print(f"{'='*60}")
+
+    return {
+        'all_results': results,
+        'best_config': best_config
+    }
 
 def cross_val_score_manual(model, X, y, cv=5, scoring='neg_mean_absolute_error', random_state=None):
     """
@@ -233,3 +248,42 @@ def cross_val_score_manual(model, X, y, cv=5, scoring='neg_mean_absolute_error',
         scores.append(score_func(y_test, y_pred))
 
     return np.array(scores)
+
+
+def get_decision_tree_hyperparameter_configurations() -> list[dict[str, Any]]:
+    """
+    Get predefined hyperparameter configurations for Decision Tree Regressor.
+    Compatible with both sklearn and scratch implementations.
+    """
+    return [
+        {
+            'name': 'Config 1 (Default)',
+            'max_depth': None,
+            'min_samples_split': 2,
+            'min_samples_leaf': 1
+        },
+        {
+            'name': 'Config 2 (Shallow Tree)',
+            'max_depth': 5,
+            'min_samples_split': 2,
+            'min_samples_leaf': 1
+        },
+        {
+            'name': 'Config 3 (Regularized)',
+            'max_depth': 10,
+            'min_samples_split': 10,
+            'min_samples_leaf': 5
+        },
+        {
+            'name': 'Config 4 (Deep but Controlled)',
+            'max_depth': 20,
+            'min_samples_split': 5,
+            'min_samples_leaf': 2
+        },
+        {
+            'name': 'Config 5 (Strong Regularization)',
+            'max_depth': 8,
+            'min_samples_split': 20,
+            'min_samples_leaf': 10
+        }
+    ]
