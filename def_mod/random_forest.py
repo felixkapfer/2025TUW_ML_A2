@@ -2,7 +2,8 @@
 Random Forest Regressor using sklearn.
 This module provides functions for training, evaluating, and tuning Random Forest models.
 """
-
+from decision_tree import cross_val_score_manual
+from implementation.random_forest_impl import ScratchRegressionForest
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import cross_val_score, KFold, GridSearchCV
@@ -38,7 +39,9 @@ def train_random_forest(
     bootstrap: bool = True,
     max_samples: float = None,
     random_state: int = 42,
-    n_jobs: int = -1
+    n_jobs: int = -1,
+    scratch_implementation: bool = False
+
 ) -> RandomForestRegressor:
     """
     Train a Random Forest Regressor.
@@ -59,23 +62,32 @@ def train_random_forest(
     Returns:
         Trained RandomForestRegressor model
     """
-    model = RandomForestRegressor(
-        n_estimators=n_estimators,
-        max_depth=max_depth,
-        min_samples_split=min_samples_split,
-        min_samples_leaf=min_samples_leaf,
-        max_features=max_features,
-        bootstrap=bootstrap,
-        max_samples=max_samples,
-        random_state=random_state,
-        n_jobs=n_jobs
-    )
+    if scratch_implementation:
+        model = ScratchRegressionForest(
+            n_trees=n_estimators,
+            max_depth=max_depth,
+            min_samples_leaf=min_samples_leaf,
+            min_samples_split=min_samples_split,
+            bootstrap_size=max_features
+        )
+    else :  
+        model = RandomForestRegressor(
+            n_estimators=n_estimators,
+            max_depth=max_depth,
+            min_samples_split=min_samples_split,
+            min_samples_leaf=min_samples_leaf,
+            max_features=max_features,
+            bootstrap=bootstrap,
+            max_samples=max_samples,
+            random_state=random_state,
+            n_jobs=n_jobs
+        )
     model.fit(X_train, y_train)
     return model
 
 
 def evaluate_random_forest(
-    model: RandomForestRegressor,
+    model: RandomForestRegressor | ScratchRegressionForest,
     X_test: np.ndarray,
     y_test: np.ndarray
 ) -> Dict[str, float]:
@@ -106,7 +118,8 @@ def cross_validate_random_forest(
     bootstrap: bool = True,
     max_samples: float = None,
     random_state: int = 42,
-    n_jobs: int = -1
+    n_jobs: int = -1,
+    scratch_implementation: bool = False
 ) -> Dict[str, Tuple[float, float]]:
     """
     Perform cross-validation for Random Forest Regressor.
@@ -128,25 +141,32 @@ def cross_validate_random_forest(
     Returns:
         Dictionary containing mean and std for MAE and RMSE
     """
-    model = RandomForestRegressor(
-        n_estimators=n_estimators,
-        max_depth=max_depth,
-        min_samples_split=min_samples_split,
-        min_samples_leaf=min_samples_leaf,
-        max_features=max_features,
-        bootstrap=bootstrap,
-        max_samples=max_samples,
-        random_state=random_state,
-        n_jobs=n_jobs
-    )
-    
-    kfold = KFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-    
+    if scratch_implementation:
+        model = ScratchRegressionForest(
+            n_estimators=n_estimators,
+            max_depth=max_depth,
+            min_samples_split=min_samples_split,
+            min_samples_leaf=min_samples_leaf,
+            bootstrap_size=max_features
+        )
+    else:
+        model = RandomForestRegressor(
+            n_estimators=n_estimators,
+            max_depth=max_depth,
+            min_samples_split=min_samples_split,
+            min_samples_leaf=min_samples_leaf,
+            max_features=max_features,
+            bootstrap=bootstrap,
+            max_samples=max_samples,
+            random_state=random_state,
+            n_jobs=n_jobs
+        )
+
     # Calculate MAE using cross_val_score
-    mae_scores = -cross_val_score(model, X, y, cv=kfold, scoring='neg_mean_absolute_error')
+    mae_scores = -cross_val_score_manual(model, X, y, cv=n_splits, scoring='neg_mean_absolute_error')
     
     # Calculate RMSE using cross_val_score
-    mse_scores = -cross_val_score(model, X, y, cv=kfold, scoring='neg_mean_squared_error')
+    mse_scores = -cross_val_score_manual(model, X, y, cv=n_splits, scoring='neg_mean_squared_error')
     rmse_scores = np.sqrt(mse_scores)
     
     return {
@@ -280,7 +300,8 @@ def run_random_forest_experiment(
     y_test: np.ndarray,
     dataset_name: str,
     n_cv_folds: int = 5,
-    random_state: int = 42
+    random_state: int = 42,
+    scratch_implementation: bool = False
 ) -> Dict[str, Any]:
     """
     Run a complete Random Forest experiment with multiple configurations.
@@ -330,7 +351,8 @@ def run_random_forest_experiment(
             max_features=config['max_features'],
             bootstrap=config['bootstrap'],
             max_samples=config['max_samples'],
-            random_state=random_state
+            random_state=random_state,
+            scratch_implementation=scratch_implementation
         )
         
         training_time = time.time() - start_time

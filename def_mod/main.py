@@ -98,13 +98,15 @@ def create_summary_table(results: Dict[str, Any]) -> pd.DataFrame:
         DataFrame with summary statistics
     """
     summary_data = []
+
+    print(results)
     
     for dataset_name, dataset_results in results.items():
-        # Decision Tree results
-        dt_results = dataset_results['decision_tree']
+        # Regression Tree results
+        dt_results = dataset_results['regression_tree']
         summary_data.append({
             'Dataset': dataset_name,
-            'Model': 'Decision Tree',
+            'Model': 'Regression Tree',
             'Config': 'Default',
             'Test MAE': dt_results['test_metrics']['MAE'],
             'Test RMSE': dt_results['test_metrics']['RMSE'],
@@ -113,13 +115,28 @@ def create_summary_table(results: Dict[str, Any]) -> pd.DataFrame:
             'CV RMSE (mean)': dt_results['cv_results']['RMSE'][0],
             'CV RMSE (std)': dt_results['cv_results']['RMSE'][1]
         })
+
+        dt_scratch_results = dataset_results['regression_tree_scratch']
+        summary_data.append({
+            'Dataset': dataset_name,
+            'Model': 'Regression Tree Scratch',
+            'Config': 'Default',
+            'Test MAE': dt_scratch_results['test_metrics']['MAE'],
+            'Test RMSE': dt_scratch_results['test_metrics']['RMSE'],
+            'CV MAE (mean)': dt_scratch_results['cv_results']['MAE'][0],
+            'CV MAE (std)': dt_scratch_results['cv_results']['MAE'][1],
+            'CV RMSE (mean)': dt_scratch_results['cv_results']['RMSE'][0],
+            'CV RMSE (std)': dt_scratch_results['cv_results']['RMSE'][1]
+        })
+
+
         
-        # Random Forest results (all configurations)
-        rf_results = dataset_results['random_forest']
+        # Regression Forest results (all configurations)
+        rf_results = dataset_results['regression_forest']
         for config_result in rf_results['all_results']:
             summary_data.append({
                 'Dataset': dataset_name,
-                'Model': 'Random Forest',
+                'Model': 'Regression Forest',
                 'Config': config_result['config_name'],
                 'Test MAE': config_result['test_metrics']['MAE'],
                 'Test RMSE': config_result['test_metrics']['RMSE'],
@@ -128,7 +145,22 @@ def create_summary_table(results: Dict[str, Any]) -> pd.DataFrame:
                 'CV RMSE (mean)': config_result['cv_results']['RMSE'][0],
                 'CV RMSE (std)': config_result['cv_results']['RMSE'][1]
             })
-    
+        
+        # Scratch Regression Forest results (all configurations)
+        rf_scratch_results = dataset_results['regression_forest_scratch']
+        for config_result in rf_scratch_results['all_results']:
+            summary_data.append({
+                'Dataset': dataset_name,
+                'Model': 'Regression Forest Scratch',
+                'Config': config_result['config_name'],
+                'Test MAE': config_result['test_metrics']['MAE'],
+                'Test RMSE': config_result['test_metrics']['RMSE'],
+                'CV MAE (mean)': config_result['cv_results']['MAE'][0],
+                'CV MAE (std)': config_result['cv_results']['MAE'][1],
+                'CV RMSE (mean)': config_result['cv_results']['RMSE'][0],
+                'CV RMSE (std)': config_result['cv_results']['RMSE'][1]
+            })
+
     return pd.DataFrame(summary_data)
 
 
@@ -196,15 +228,33 @@ def main():
                 n_cv_folds=N_CV_FOLDS,
                 random_state=RANDOM_STATE
             )
-            
+
+            dt_scratch_results = run_decision_tree_experiment(
+                X_train, y_train, X_test, y_test,
+                dataset_name,
+                n_cv_folds=N_CV_FOLDS,
+                random_state=RANDOM_STATE,
+                scratch_implementation=True
+            )
+
+            rf_scratch_results = run_random_forest_experiment(
+                X_train, y_train, X_test, y_test,
+                dataset_name,
+                n_cv_folds=N_CV_FOLDS,
+                random_state=RANDOM_STATE,
+                scratch_implementation=True
+            )
+
             # Print feature importance for best Random Forest model
             best_rf_model = rf_results['best_config']['model']
             print_feature_importance(best_rf_model, feature_names, top_n=10)
             
             # Store results
             all_results[dataset_name] = {
-                'decision_tree': dt_results,
-                'random_forest': rf_results,
+                'regression_tree': dt_results,
+                'regression_forest': rf_results,
+                'regression_tree_scratch': dt_scratch_results,
+                'regression_forest_scratch': rf_scratch_results,
                 'feature_names': feature_names
             }
             
