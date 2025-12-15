@@ -12,7 +12,7 @@ class ScratchRegressionForest:
 
     def fit(self, X, y):
         n = len(X)
-        size = self.bootstrap_size if self.bootstrap_size is (not None or "None") else n
+        size = n if self.bootstrap_size in (None, "None") else self.bootstrap_size
         self.trees = []
         for _ in range(self.n_trees):
             idx = np.random.choice(np.arange(n), size=size, replace=True)
